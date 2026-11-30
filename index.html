@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Доли ключа — шифрование файлов</title><style>
+:root{color-scheme:light;--ink:#172e32;--teal:#086956;--muted:#536867;--line:#cbd9d5;--paper:#f6f8f5}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Inter","Arial",sans-serif}main{max-width:980px;margin:auto;padding:30px 34px 20px}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:18px}header p,footer,small{font-size:13px;color:var(--muted)}
+.brand{font-size:22px;font-weight:700;letter-spacing:-.7px;display:flex;align-items:center;gap:12px}.brand i{font-style:normal;color:#fff;background:var(--teal);border-radius:8px;width:33px;height:33px;text-align:center;line-height:32px}
+nav{display:inline-flex;margin:30px 0 16px;padding:4px;background:#e6ede8;border-radius:10px;gap:3px}button,a,select,input,textarea{font:inherit}button,a.download,.pick-shares{cursor:pointer}
+button{color:inherit}nav button{background:transparent;border:0;padding:7px 17px;border-radius:7px;font-size:14px;font-weight:600}nav button[aria-pressed=true]{color:var(--teal);background:white;box-shadow:0 1px 3px #1a33251a}
+h1{font-size:clamp(31px,5vw,47px);line-height:1.13;letter-spacing:-1.6px;margin:12px 0}h2{font-size:19px;line-height:1.2;margin:0 0 18px;font-weight:650;letter-spacing:-.55px}
+.lead{margin:0 0 26px;color:var(--muted);max-width:690px}fieldset{border:0;margin:0;padding:0;min-width:0}.grid{display:grid;grid-template-columns:1.03fr 1fr;gap:15px}
+.panel,.output{min-width:0;background:white;border:1px solid var(--line);border-radius:14px;padding:22px}.picker{min-height:145px;border:1px dashed #86a79c;border-radius:9px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;text-align:center;padding:12px;color:var(--teal);background:#f5faf6;cursor:pointer;position:relative}
+.picker strong{overflow-wrap:anywhere;line-height:1.25}.fileicon{font-size:20px;line-height:32px;width:34px;background:#e1eee6;border-radius:8px}.picker input,.pick-shares input{position:absolute;width:1px;height:1px;opacity:0}
+.picker:focus-within,.pick-shares:focus-within,button:focus-visible,a:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #e8ad4c;outline-offset:3px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 0;font-size:15px}select,textarea{color:var(--ink);border:1px solid #b5c8bf;background:white;border-radius:6px;padding:5px 8px}select{min-width:60px}.marks{display:flex;gap:5px;margin:16px 0 4px}.marks span{height:6px;width:21px;border-radius:3px;background:#dae4df}.marks .on{background:var(--teal)}
+.action,.download,.secondary,.pick-shares{display:inline-block;border:0;border-radius:7px;font-weight:600;text-decoration:none}.action,.download{color:#fff;background:var(--teal);padding:10px 19px}.action{margin-top:18px}.action:disabled{background:#dce5df;color:#53645c;cursor:default}
+.secondary,.pick-shares{background:#e8f1ec;color:var(--teal);padding:7px 12px;font-size:14px}.pick-shares{position:relative}.tokens{display:block;color:var(--muted);font-size:13px;margin:12px 0 4px}textarea{width:100%;resize:vertical;font:13px/1.4 monospace}
+.status{margin:12px 0;color:var(--teal);font-size:14px}.status:empty{margin:0}.status.error{color:#982f24}.output{margin-top:16px}.output h2{margin-bottom:8px}.output p{margin:8px 0 14px;color:var(--muted)}
+.list{display:grid;grid-template-columns:1fr 1fr;gap:6px 20px;margin:15px 0}.piece{border-top:1px solid var(--line);padding:8px 0;display:flex;justify-content:space-between;align-items:center;gap:6px}.piece a{color:var(--teal);font-weight:600;font-size:14px}.source-name{color:var(--ink);overflow-wrap:anywhere}
+footer{border-top:1px solid var(--line);margin-top:37px;padding:15px 0}.output .secondary{margin-top:10px}fieldset:disabled .picker,fieldset:disabled .pick-shares{cursor:default}
+[hidden]{display:none!important}@media(max-width:650px){main{padding:18px 16px}.grid,.list{grid-template-columns:1fr}header p{display:none}.panel,.output{padding:17px}nav{margin-top:21px}.picker{min-height:108px}h1{letter-spacing:-1px}}
+</style></head>
+<body><main>
+<header><div class="brand"><i aria-hidden="true">▦</i> Доли ключа</div><p>Пороговое шифрование файлов</p></header>
+<nav aria-label="Режим работы"><button id="mode-enc" type="button" aria-pressed="true">Шифрование</button><button id="mode-dec" type="button" aria-pressed="false">Восстановление</button></nav>
+<section id="enc"><h1>Зашифровать файл</h1><p class="lead">Создайте зашифрованную копию, затем передайте доли ключа разным хранителям.</p>
+<fieldset id="enc-fields"><div class="grid"><div class="panel"><h2>Исходный файл</h2>
+<label class="picker"><span class="fileicon" aria-hidden="true">↑</span><strong id="source-name">Выбрать файл</strong><small id="source-size">Один файл до 64 МиБ</small><input type="file" id="source"></label></div>
+<div class="panel"><h2>Параметры доступа</h2><label class="row">Всего долей <select id="n"></select></label><label class="row">Нужно для восстановления <select id="k"></select></label>
+<div id="marks" class="marks" aria-hidden="true"></div><small id="policy"></small></div></div>
+<button id="encrypt" class="action" disabled>Зашифровать</button></fieldset>
+<p class="status" id="enc-status" role="status"></p><div id="enc-output" class="output" hidden></div></section>
+<section id="dec" hidden><h1>Восстановить файл</h1><p class="lead">Выберите контейнер и добавьте доли от одного набора. Приложение проверит целостность файла.</p>
+<fieldset id="dec-fields"><div class="grid"><div class="panel"><h2>Зашифрованный файл</h2>
+<label class="picker"><span class="fileicon" aria-hidden="true">↓</span><strong id="container-name">Выбрать контейнер</strong><small id="container-info">Файл с расширением .sfs</small><input type="file" accept=".sfs" id="container"></label></div>
+<div class="panel"><h2>Доли ключа</h2><label class="pick-shares">Загрузить файлы долей<input id="share-files" type="file" accept=".txt,.share,text/plain" multiple></label>
+<label class="tokens" for="tokens">Или вставьте по одной доле на строку</label><textarea id="tokens" maxlength="16000" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="SFS1:…"></textarea>
+<small id="count">Введено долей: 0</small></div></div>
+<button id="decrypt" class="action" disabled>Восстановить</button></fieldset>
+<p class="status" id="dec-status" role="status"></p><div id="dec-output" class="output" hidden></div></section>
+<footer>Обработка на этом устройстве · AES-256-GCM · Схема Шамира</footer>
+</main><script type="module">
+// Privy shamir-secret-sharing 0.0.4, Apache-2.0. See vendor/LICENSE.
+function getRandomBytes(numBytes        )             {
+  return crypto.getRandomValues(new Uint8Array(numBytes));
+}
+
+
+
+// The Polynomial used is: x⁸ + x⁴ + x³ + x + 1
+//
+// Lookup tables pulled from:
+//
+//     * https://github.com/hashicorp/vault/blob/9d46671659cbfe7bbd3e78d1073dfb22936a4437/shamir/tables.go
+//     * http://www.samiam.org/galois.html
+//
+// 0xe5 (229) is used as the generator.
+
+// Provides log(X)/log(g) at each index X.
+const LOG_TABLE                       = new Uint8Array([
+  0x00, 0xff, 0xc8, 0x08, 0x91, 0x10, 0xd0, 0x36, 0x5a, 0x3e, 0xd8, 0x43, 0x99, 0x77, 0xfe, 0x18,
+  0x23, 0x20, 0x07, 0x70, 0xa1, 0x6c, 0x0c, 0x7f, 0x62, 0x8b, 0x40, 0x46, 0xc7, 0x4b, 0xe0, 0x0e,
+  0xeb, 0x16, 0xe8, 0xad, 0xcf, 0xcd, 0x39, 0x53, 0x6a, 0x27, 0x35, 0x93, 0xd4, 0x4e, 0x48, 0xc3,
+  0x2b, 0x79, 0x54, 0x28, 0x09, 0x78, 0x0f, 0x21, 0x90, 0x87, 0x14, 0x2a, 0xa9, 0x9c, 0xd6, 0x74,
+  0xb4, 0x7c, 0xde, 0xed, 0xb1, 0x86, 0x76, 0xa4, 0x98, 0xe2, 0x96, 0x8f, 0x02, 0x32, 0x1c, 0xc1,
+  0x33, 0xee, 0xef, 0x81, 0xfd, 0x30, 0x5c, 0x13, 0x9d, 0x29, 0x17, 0xc4, 0x11, 0x44, 0x8c, 0x80,
+  0xf3, 0x73, 0x42, 0x1e, 0x1d, 0xb5, 0xf0, 0x12, 0xd1, 0x5b, 0x41, 0xa2, 0xd7, 0x2c, 0xe9, 0xd5,
+  0x59, 0xcb, 0x50, 0xa8, 0xdc, 0xfc, 0xf2, 0x56, 0x72, 0xa6, 0x65, 0x2f, 0x9f, 0x9b, 0x3d, 0xba,
+  0x7d, 0xc2, 0x45, 0x82, 0xa7, 0x57, 0xb6, 0xa3, 0x7a, 0x75, 0x4f, 0xae, 0x3f, 0x37, 0x6d, 0x47,
+  0x61, 0xbe, 0xab, 0xd3, 0x5f, 0xb0, 0x58, 0xaf, 0xca, 0x5e, 0xfa, 0x85, 0xe4, 0x4d, 0x8a, 0x05,
+  0xfb, 0x60, 0xb7, 0x7b, 0xb8, 0x26, 0x4a, 0x67, 0xc6, 0x1a, 0xf8, 0x69, 0x25, 0xb3, 0xdb, 0xbd,
+  0x66, 0xdd, 0xf1, 0xd2, 0xdf, 0x03, 0x8d, 0x34, 0xd9, 0x92, 0x0d, 0x63, 0x55, 0xaa, 0x49, 0xec,
+  0xbc, 0x95, 0x3c, 0x84, 0x0b, 0xf5, 0xe6, 0xe7, 0xe5, 0xac, 0x7e, 0x6e, 0xb9, 0xf9, 0xda, 0x8e,
+  0x9a, 0xc9, 0x24, 0xe1, 0x0a, 0x15, 0x6b, 0x3a, 0xa0, 0x51, 0xf4, 0xea, 0xb2, 0x97, 0x9e, 0x5d,
+  0x22, 0x88, 0x94, 0xce, 0x19, 0x01, 0x71, 0x4c, 0xa5, 0xe3, 0xc5, 0x31, 0xbb, 0xcc, 0x1f, 0x2d,
+  0x3b, 0x52, 0x6f, 0xf6, 0x2e, 0x89, 0xf7, 0xc0, 0x68, 0x1b, 0x64, 0x04, 0x06, 0xbf, 0x83, 0x38,
+]);
+
+// Provides the exponentiation value at each index X.
+const EXP_TABLE                       = new Uint8Array([
+  0x01, 0xe5, 0x4c, 0xb5, 0xfb, 0x9f, 0xfc, 0x12, 0x03, 0x34, 0xd4, 0xc4, 0x16, 0xba, 0x1f, 0x36,
+  0x05, 0x5c, 0x67, 0x57, 0x3a, 0xd5, 0x21, 0x5a, 0x0f, 0xe4, 0xa9, 0xf9, 0x4e, 0x64, 0x63, 0xee,
+  0x11, 0x37, 0xe0, 0x10, 0xd2, 0xac, 0xa5, 0x29, 0x33, 0x59, 0x3b, 0x30, 0x6d, 0xef, 0xf4, 0x7b,
+  0x55, 0xeb, 0x4d, 0x50, 0xb7, 0x2a, 0x07, 0x8d, 0xff, 0x26, 0xd7, 0xf0, 0xc2, 0x7e, 0x09, 0x8c,
+  0x1a, 0x6a, 0x62, 0x0b, 0x5d, 0x82, 0x1b, 0x8f, 0x2e, 0xbe, 0xa6, 0x1d, 0xe7, 0x9d, 0x2d, 0x8a,
+  0x72, 0xd9, 0xf1, 0x27, 0x32, 0xbc, 0x77, 0x85, 0x96, 0x70, 0x08, 0x69, 0x56, 0xdf, 0x99, 0x94,
+  0xa1, 0x90, 0x18, 0xbb, 0xfa, 0x7a, 0xb0, 0xa7, 0xf8, 0xab, 0x28, 0xd6, 0x15, 0x8e, 0xcb, 0xf2,
+  0x13, 0xe6, 0x78, 0x61, 0x3f, 0x89, 0x46, 0x0d, 0x35, 0x31, 0x88, 0xa3, 0x41, 0x80, 0xca, 0x17,
+  0x5f, 0x53, 0x83, 0xfe, 0xc3, 0x9b, 0x45, 0x39, 0xe1, 0xf5, 0x9e, 0x19, 0x5e, 0xb6, 0xcf, 0x4b,
+  0x38, 0x04, 0xb9, 0x2b, 0xe2, 0xc1, 0x4a, 0xdd, 0x48, 0x0c, 0xd0, 0x7d, 0x3d, 0x58, 0xde, 0x7c,
+  0xd8, 0x14, 0x6b, 0x87, 0x47, 0xe8, 0x79, 0x84, 0x73, 0x3c, 0xbd, 0x92, 0xc9, 0x23, 0x8b, 0x97,
+  0x95, 0x44, 0xdc, 0xad, 0x40, 0x65, 0x86, 0xa2, 0xa4, 0xcc, 0x7f, 0xec, 0xc0, 0xaf, 0x91, 0xfd,
+  0xf7, 0x4f, 0x81, 0x2f, 0x5b, 0xea, 0xa8, 0x1c, 0x02, 0xd1, 0x98, 0x71, 0xed, 0x25, 0xe3, 0x24,
+  0x06, 0x68, 0xb3, 0x93, 0x2c, 0x6f, 0x3e, 0x6c, 0x0a, 0xb8, 0xce, 0xae, 0x74, 0xb1, 0x42, 0xb4,
+  0x1e, 0xd3, 0x49, 0xe9, 0x9c, 0xc8, 0xc6, 0xc7, 0x22, 0x6e, 0xdb, 0x20, 0xbf, 0x43, 0x51, 0x52,
+  0x66, 0xb2, 0x76, 0x60, 0xda, 0xc5, 0xf3, 0xf6, 0xaa, 0xcd, 0x9a, 0xa0, 0x75, 0x54, 0x0e, 0x01,
+]);
+
+// Combines two numbers in GF(2^8).
+// This can be used for both addition and subtraction.
+function add(a        , b        )         {
+  if (!Number.isInteger(a) || a < 0 || a > 255) {
+    throw new RangeError('Number is out of Uint8 range');
+  }
+  if (!Number.isInteger(b) || b < 0 || b > 255) {
+    throw new RangeError('Number is out of Uint8 range');
+  }
+  return a ^ b;
+}
+
+// Divides two numbers in GF(2^8).
+function div(a        , b        )         {
+  if (!Number.isInteger(a) || a < 0 || a > 255) {
+    throw new RangeError('Number is out of Uint8 range');
+  }
+  if (!Number.isInteger(b) || b < 0 || b > 255) {
+    throw new RangeError('Number is out of Uint8 range');
+  }
+  // This should never happen
+  if (b === 0) {
+    throw new Error('cannot divide by zero');
+  }
+
+  const logA = LOG_TABLE[a] ;
+  const logB = LOG_TABLE[b] ;
+  const diff = (logA - logB + 255) % 255;
+  const result = EXP_TABLE[diff] ;
+
+  return a === 0 ? 0 : result;
+}
+
+// Multiplies two numbers in GF(2^8).
+function mult(a        , b        )         {
+  if (!Number.isInteger(a) || a < 0 || a > 255) {
+    throw new RangeError('Number is out of Uint8 range');
+  }
+  if (!Number.isInteger(b) || b < 0 || b > 255) {
+    throw new RangeError('Number is out of Uint8 range');
+  }
+  const logA = LOG_TABLE[a] ;
+  const logB = LOG_TABLE[b] ;
+  const sum = (logA + logB) % 255;
+  const result = EXP_TABLE[sum] ;
+
+  return a === 0 || b === 0 ? 0 : result;
+}
+
+// Takes N sample points and returns the value at a given x using a lagrange interpolation.
+function interpolatePolynomial(xSamples            , ySamples            , x        )         {
+  if (xSamples.length !== ySamples.length) {
+    throw new Error('sample length mistmatch');
+  }
+
+  const limit = xSamples.length;
+
+  let basis = 0;
+  let result = 0;
+
+  for (let i = 0; i < limit; i++) {
+    basis = 1;
+
+    for (let j = 0; j < limit; ++j) {
+      if (i === j) {
+        continue;
+      }
+      const num = add(x, xSamples[j] );
+      const denom = add(xSamples[i] , xSamples[j] );
+      const term = div(num, denom);
+      basis = mult(basis, term);
+    }
+
+    result = add(result, mult(ySamples[i] , basis));
+  }
+
+  return result;
+}
+
+// Evaluates a polynomial with the given x using Horner's method.
+function evaluate(coefficients            , x        , degree        ) {
+  if (x === 0) {
+    throw new Error('cannot evaluate secret polynomial at zero');
+  }
+
+  let result = coefficients[degree] ;
+
+  for (let i = degree - 1; i >= 0; i--) {
+    const coefficient = coefficients[i] ;
+    result = add(mult(result, x), coefficient);
+  }
+
+  return result;
+}
+
+// Creates a pseudo-random set of coefficients for a polynomial.
+function newCoefficients(intercept        , degree        )                       {
+  const coefficients = new Uint8Array(degree + 1);
+  coefficients[0] = intercept;
+  coefficients.set(getRandomBytes(degree), 1);
+  return coefficients;
+}
+
+// Creates a set of values from [1, 256).
+// Returns a psuedo-random shuffling of the set.
+function newCoordinates()                       {
+  const coordinates = new Uint8Array(255);
+  for (let i = 0; i < 255; i++) {
+    coordinates[i] = i + 1;
+  }
+
+  // Pseudo-randomize the array of coordinates.
+  //
+  // This impl maps almost perfectly because both of the lists (coordinates and randomIndices)
+  // have a length of 255 and byte values are between 0 and 255 inclusive. The only value that
+  // does not map neatly here is if the random byte is 255, since that value used as an index
+  // would be out of bounds. Thus, for bytes whose value is 255, wrap around to 0.
+  //
+  // WARNING: This shuffle is biased and should NOT be used if an unbiased shuffle is required.
+  //
+  // However, Shamir-based secret sharing does not require any particular indexing (shuffled or
+  // not) for its security properties to hold; this means including the biased shuffle is not
+  // itself problematic here.
+  const randomIndices = getRandomBytes(255);
+  for (let i = 0; i < 255; i++) {
+    const j = randomIndices[i]  % 255; // Make sure to handle the case where the byte is 255.
+    const temp = coordinates[i] ;
+    coordinates[i] = coordinates[j] ;
+    coordinates[j] = temp;
+  }
+
+  return coordinates;
+}
+
+// Helpers for declarative argument validation.
+const AssertArgument = {
+  instanceOf(object     , constructor          , message        ) {
+    if (object.constructor !== constructor) {
+      throw new TypeError(message);
+    }
+  },
+
+  inRange(n        , start        , until        , message        ) {
+    if (!(start < until && n >= start && n < until)) {
+      throw new RangeError(message);
+    }
+  },
+
+  greaterThanOrEqualTo(a        , b        , message        ) {
+    if (a < b) {
+      throw new Error(message);
+    }
+  },
+
+  equalTo(a     , b     , message        ) {
+    if (a !== b) {
+      throw new Error(message);
+    }
+  },
+};
+
+/**
+ * Splits a `secret` into `shares` number of shares, requiring `threshold` of them to reconstruct `secret`.
+ *
+ * @param secret The secret value to split into shares.
+ * @param shares The total number of shares to split `secret` into. Must be at least 2 and at most 255.
+ * @param threshold The minimum number of shares required to reconstruct `secret`. Must be at least 2 and at most 255.
+ * @returns A list of `shares` shares.
+ */
+async function split(
+  secret            ,
+  shares        ,
+  threshold        ,
+)                        {
+  // secret must be a non-empty Uint8Array
+  AssertArgument.instanceOf(secret, Uint8Array, 'secret must be a Uint8Array');
+  AssertArgument.greaterThanOrEqualTo(secret.byteLength, 1, 'secret cannot be empty');
+
+  // shares must be a number in the range [2, 256)
+  AssertArgument.instanceOf(shares, Number, 'shares must be a number');
+  AssertArgument.inRange(shares, 2, 256, 'shares must be at least 2 and at most 255');
+
+  // threshold must be a number in the range [2, 256)
+  AssertArgument.instanceOf(threshold, Number, 'threshold must be a number');
+  AssertArgument.inRange(threshold, 2, 256, 'threshold must be at least 2 and at most 255');
+
+  // total number of shares must be greater than or equal to the required threshold
+  AssertArgument.greaterThanOrEqualTo(shares, threshold, 'shares cannot be less than threshold');
+
+  const result               = [];
+  const secretLength = secret.byteLength;
+  const xCoordinates = newCoordinates();
+
+  for (let i = 0; i < shares; i++) {
+    const share = new Uint8Array(secretLength + 1);
+    share[secretLength] = xCoordinates[i] ;
+    result.push(share);
+  }
+
+  const degree = threshold - 1;
+
+  for (let i = 0; i < secretLength; i++) {
+    const byte = secret[i] ;
+    const coefficients = newCoefficients(byte, degree);
+
+    for (let j = 0; j < shares; ++j) {
+      const x = xCoordinates[j] ;
+      const y = evaluate(coefficients, x, degree);
+      result[j] [i] = y;
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Combines `shares` to reconstruct the secret.
+ *
+ * @param shares A list of shares to reconstruct the secret from. Must be at least 2 and at most 255.
+ * @returns The reconstructed secret.
+ */
+async function combine(shares              )                      {
+  // Shares must be an array with length in the range [2, 256)
+  AssertArgument.instanceOf(shares, Array, 'shares must be an Array');
+  AssertArgument.inRange(
+    shares.length,
+    2,
+    256,
+    'shares must have at least 2 and at most 255 elements',
+  );
+
+  // Shares must be a Uint8Array with at least 2 bytes and all shares must have the same byte length.
+  const share1 = shares[0] ;
+  AssertArgument.instanceOf(share1, Uint8Array, 'each share must be a Uint8Array');
+  for (const share of shares) {
+    AssertArgument.instanceOf(share, Uint8Array, 'each share must be a Uint8Array');
+    AssertArgument.greaterThanOrEqualTo(share.byteLength, 2, 'each share must be at least 2 bytes');
+    AssertArgument.equalTo(
+      share.byteLength,
+      share1.byteLength,
+      'all shares must have the same byte length',
+    );
+  }
+
+  const sharesLength = shares.length;
+  const shareLength = share1.byteLength;
+
+  // This will be our reconstructed secret
+  const secretLength = shareLength - 1;
+  const secret = new Uint8Array(secretLength);
+
+  const xSamples = new Uint8Array(sharesLength);
+  const ySamples = new Uint8Array(sharesLength);
+
+  const samples              = new Set();
+  for (let i = 0; i < sharesLength; i++) {
+    const share = shares[i] ;
+    const sample = share[shareLength - 1] ;
+
+    // The last byte of each share should be a unique value between 1-255 inclusive.
+    if (samples.has(sample)) {
+      throw new Error('shares must contain unique values but a duplicate was found');
+    }
+
+    samples.add(sample);
+    xSamples[i] = sample;
+  }
+
+  // Reconstruct each byte
+  for (let i = 0; i < secretLength; i++) {
+    // Set the y value for each sample
+    for (let j = 0; j < sharesLength; ++j) {
+      ySamples[j] = shares[j] [i] ;
+    }
+
+    // Interpolate the polynomial and compute the value at 0
+    secret[i] = interpolatePolynomial(xSamples, ySamples, 0);
+  }
+
+  return secret;
+}
+
+
+
+const MAX_BYTES = 64 * 1024 * 1024;
+const MAX_SHARES = 10;
+const HEADER = 34, TAG = 16, MAX_NAME = 1024;
+const MAX_CONTAINER = MAX_BYTES + HEADER + TAG + 2 + MAX_NAME;
+const magic = [83, 70, 83, 49]; // ASCII SFS1
+const utf8 = new TextEncoder();
+const decode = new TextDecoder('utf-8', {fatal: true, ignoreBOM: true});
+
+function checkPolicy(k, n) {
+    if (!Number.isInteger(k) || !Number.isInteger(n) || k < 2 || k > n || n > MAX_SHARES) {
+        throw new Error('Порог должен быть от 2 до общего числа долей. Всего допустимо от 2 до 10 долей.');
+    }
+}
+
+function hex(bytes) {
+    return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function token(id, share) {
+    const encoded = btoa(String.fromCharCode(...share)).replaceAll('+', '-').replaceAll('/', '_');
+    return 'SFS1:' + id + ':' + encoded;
+}
+
+function readToken(text, id) {
+    const match = /^SFS1:([a-f0-9]{32}):([A-Za-z0-9_-]{44})$/.exec(text.trim());
+    if (!match) throw new Error('Неверный формат доли. Вставьте полную строку SFS1 или загрузите файл доли.');
+    if (match[1] !== id) throw new Error('Доля относится к другому контейнеру.');
+    const bytes = Uint8Array.from(atob(match[2].replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
+    if (bytes[32] === 0) throw new Error('Координата доли повреждена.');
+    return bytes;
+}
+
+function validateName(name) {
+    if (typeof name !== 'string' || !name || name === '.' || name === '..' || /[\x00-\x1f\x7f/\\]/.test(name)) {
+        throw new Error('Некорректное имя файла.');
+    }
+    const bytes = utf8.encode(name);
+    if (decode.decode(bytes) !== name) throw new Error('Имя файла содержит некорректный символ Unicode.');
+    if (bytes.length > MAX_NAME) throw new Error('Слишком длинное имя файла.');
+    return bytes;
+}
+
+function headerInfo(data) {
+    if (!(data instanceof Uint8Array) || data.length < HEADER || magic.some((b, i) => data[i] !== b)) {
+        throw new Error('Выберите контейнер SFS1, созданный в этом приложении.');
+    }
+    const k = data[4], n = data[5];
+    checkPolicy(k, n);
+    return {k, n, id: hex(data.subarray(6, 22))};
+}
+
+async function encryptFile(bytes, name, k = 3, n = 5) {
+    checkPolicy(k, n);
+    if (!(bytes instanceof Uint8Array) || bytes.length > MAX_BYTES) throw new Error('Допустим один файл до 64 МиБ.');
+    const filename = validateName(name);
+    const head = new Uint8Array(HEADER);
+    head.set(magic); head[4] = k; head[5] = n;
+    crypto.getRandomValues(head.subarray(6)); // 16-byte set ID followed by a 12-byte IV
+    const id = hex(head.subarray(6, 22));
+    const keyBytes = crypto.getRandomValues(new Uint8Array(32));
+    const payload = new Uint8Array(2 + filename.length + bytes.length);
+    new DataView(payload.buffer).setUint16(0, filename.length);
+    payload.set(filename, 2);
+    payload.set(bytes, 2 + filename.length);
+    let pieces = [];
+    try {
+        const key = await crypto.subtle.importKey('raw', keyBytes, 'AES-GCM', false, ['encrypt']);
+        pieces = await split(keyBytes, n, k);
+        const encrypted = new Uint8Array(await crypto.subtle.encrypt({
+            name: 'AES-GCM', iv: head.subarray(22), additionalData: head, tagLength: 128,
+        }, key, payload));
+        const container = new Uint8Array(HEADER + encrypted.length);
+        container.set(head);
+        container.set(encrypted, HEADER);
+        return {id, container, shares: pieces.map(p => token(id, p))};
+    } finally {
+        keyBytes.fill(0);
+        payload.fill(0);
+        pieces.forEach(p => p.fill(0));
+    }
+}
+
+async function decryptFile(container, tokens) {
+    const {id, k, n} = headerInfo(container);
+    if (container.length < HEADER + TAG + 3 || container.length > MAX_CONTAINER) throw new Error('Неверная длина контейнера.');
+    if (!Array.isArray(tokens) || tokens.length < k) throw new Error('Для восстановления нужно не менее ' + k + ' разных долей.');
+    if (tokens.length > n) throw new Error('Число введённых долей больше числа выданных.');
+    const coords = new Set(), pieces = [];
+    let rawKey, plain;
+    try {
+        for (const text of tokens) {
+            const piece = readToken(text, id);
+            pieces.push(piece);
+            if (coords.has(piece[32])) throw new Error('Обнаружена повторяющаяся доля. Используйте разные доли.');
+            coords.add(piece[32]);
+        }
+        rawKey = await combine(pieces);
+        const key = await crypto.subtle.importKey('raw', rawKey, 'AES-GCM', false, ['decrypt']);
+        try {
+            plain = new Uint8Array(await crypto.subtle.decrypt({
+                name: 'AES-GCM', iv: container.subarray(22, 34),
+                additionalData: container.subarray(0, HEADER), tagLength: 128,
+            }, key, container.subarray(HEADER)));
+        } catch {
+            throw new Error('Проверка целостности не пройдена. Проверьте контейнер и выбранные доли.');
+        }
+        if (plain.length < 3) throw new Error('Неверный формат данных.');
+        const length = new DataView(plain.buffer).getUint16(0);
+        if (!length || length > MAX_NAME || 2 + length > plain.length || plain.length - 2 - length > MAX_BYTES) {
+            throw new Error('Неверная длина данных или имени.');
+        }
+        const name = decode.decode(plain.subarray(2, 2 + length));
+        validateName(name);
+        return {name, bytes: plain.slice(2 + length)};
+    } finally {
+        pieces.forEach(p => p.fill(0));
+        rawKey?.fill(0);
+        plain?.fill(0);
+    }
+}
+
+
+
+const $ = id => document.getElementById(id);
+const modes = ['enc', 'dec'];
+const urls = {enc: [], dec: []};
+const supported = !!globalThis.crypto?.subtle;
+let readingHeader = 0, selectedHeader = null;
+const tokens = () => $('tokens').value.split(/\s+/).filter(Boolean);
+const textNode = (tag, text) => Object.assign(document.createElement(tag), {textContent: text});
+function bytesLabel(n) {
+    if (n < 1024) return n + ' Б';
+    const useMiB = n >= 1048576;
+    return (n / (useMiB ? 1048576 : 1024)).toLocaleString('ru', {maximumFractionDigits: 1}) + (useMiB ? ' МиБ' : ' КиБ');
+}
+function status(mode, message, error = false) {
+    const p = $(mode + '-status');
+    p.textContent = message;
+    p.classList.toggle('error', error);
+}
+function download(mode, blob, name, label) {
+    const link = textNode('a', label);
+    link.href = URL.createObjectURL(blob);
+    urls[mode].push(link.href);
+    link.download = name;
+    return link;
+}
+function clearOutput(mode) {
+    const el = $(mode + '-output');
+    el.replaceChildren();
+    el.hidden = true;
+    urls[mode].forEach(url => URL.revokeObjectURL(url));
+    urls[mode] = [];
+}
+function startAgain(mode) {
+    const b = textNode('button', mode === 'enc' ? 'Зашифровать другой файл' : 'Восстановить другой файл');
+    b.className = 'secondary';
+    b.onclick = () => {
+        clearOutput(mode);
+        $(mode + '-fields').disabled = false;
+        if (mode === 'enc') {
+            $('source').value = ''; updateSource();
+        } else {
+            $('container').value = ''; $('share-files').value = ''; $('tokens').value = '';
+            updateContainer();
+        }
+        status(mode, '');
+    };
+    return b;
+}
+for (const mode of modes) {
+    $('mode-' + mode).onclick = () => {
+        for (const other of modes) {
+            $(other).hidden = other !== mode;
+            $('mode-' + other).setAttribute('aria-pressed', String(other === mode));
+        }
+    };
+}
+function configureOptions(select, max, chosen) {
+    select.replaceChildren();
+    for (let i = 2; i <= max; i++) select.add(new Option(String(i), String(i)));
+    select.value = String(chosen);
+}
+function updatePolicy() {
+    const n = Number($('n').value), k = Number($('k').value);
+    $('marks').replaceChildren(...Array.from({length: n}, (_, i) => {
+        const bar = document.createElement('span');
+        if (i < k) bar.className = 'on';
+        return bar;
+    }));
+    $('policy').textContent = 'Для доступа достаточно ' + k + ' из ' + n + '. Допустимые потери: ' + (n - k) + '.';
+}
+configureOptions($('n'), MAX_SHARES, 5);
+configureOptions($('k'), 5, 3);
+$('n').onchange = () => {
+    const n = Number($('n').value);
+    configureOptions($('k'), n, Math.min(n, Number($('k').value)));
+    updatePolicy();
+};
+$('k').onchange = updatePolicy;
+updatePolicy();
+
+function updateSource() {
+    const f = $('source').files[0];
+    $('source-name').textContent = f?.name || 'Выбрать файл';
+    $('source-size').textContent = f ? bytesLabel(f.size) : 'Один файл до 64 МиБ';
+    $('encrypt').disabled = !supported || !f || f.size > MAX_BYTES;
+    status('enc', f && f.size > MAX_BYTES ? 'Файл превышает лимит 64 МиБ.' : '', true);
+}
+$('source').onchange = updateSource;
+function updateCount() {
+    const count = tokens().length;
+    $('count').textContent = 'Введено долей: ' + count + (selectedHeader ? ' · требуется ' + selectedHeader.k : '');
+    // The core reports the exact reason for an incomplete or invalid set.
+    $('decrypt').disabled = !supported || !selectedHeader || !count;
+}
+async function updateContainer() {
+    const seq = ++readingHeader;
+    const file = $('container').files[0];
+    selectedHeader = null;
+    $('container-name').textContent = file?.name || 'Выбрать контейнер';
+    $('container-info').textContent = 'Файл с расширением .sfs';
+    status('dec', '');
+    updateCount();
+    if (!file) return;
+    try {
+        if (file.size > MAX_CONTAINER) throw new Error('Контейнер превышает допустимый размер.');
+        const bytes = new Uint8Array(await file.slice(0, 34).arrayBuffer());
+        const info = headerInfo(bytes);
+        if (seq !== readingHeader) return;
+        selectedHeader = info;
+        $('container-info').textContent = 'По заголовку требуется ' + info.k + ' из ' + info.n + ' долей.';
+    } catch (e) {
+        if (seq === readingHeader) status('dec', e.message, true);
+    }
+    updateCount();
+}
+$('container').onchange = updateContainer;
+$('tokens').oninput = () => {status('dec', ''); updateCount();};
+$('share-files').onchange = async () => {
+    const files = Array.from($('share-files').files);
+    if (!files.length) return;
+    $('dec-fields').disabled = true;
+    try {
+        if (files.length > MAX_SHARES || files.some(f => f.size > 4096)) throw new Error('Выберите до 10 небольших текстовых файлов с долями.');
+        const lines = await Promise.all(files.map(f => f.text()));
+        if (lines.some(s => s.trim().split(/\s+/).length !== 1 || !s.trim())) throw new Error('Каждый файл должен содержать одну долю.');
+        const all = [...tokens(), ...lines.map(s => s.trim())];
+        if (all.length > MAX_SHARES) throw new Error('Можно ввести до 10 долей.');
+        $('tokens').value = all.join('\n');
+        status('dec', '');
+    } catch (e) {status('dec', e.message, true);}
+    finally {$('dec-fields').disabled = false; $('share-files').value = ''; updateCount();}
+};
+function elapsed(start) {
+    return Math.max(0.1, performance.now() - start).toLocaleString('ru', {maximumFractionDigits: 1}) + ' мс';
+}
+$('encrypt').onclick = async () => {
+    const f = $('source').files[0];
+    if (!f) return;
+    $('enc-fields').disabled = true;
+    status('enc', 'Идёт шифрование…');
+    try {
+        if (f.size > MAX_BYTES) throw new Error('Файл превышает лимит 64 МиБ.');
+        const start = performance.now();
+        const result = await encryptFile(new Uint8Array(await f.arrayBuffer()), f.name, Number($('k').value), Number($('n').value));
+        const timing = elapsed(start);
+        const box = $('enc-output'), title = textNode('h2', 'Контейнер и доли готовы');
+        const prefix = 'sfs-' + result.id.slice(0, 12);
+        const fileLink = download('enc', new Blob([result.container]), prefix + '.sfs', 'Скачать контейнер');
+        fileLink.className = 'download';
+        const list = document.createElement('div'); list.className = 'list';
+        result.shares.forEach((value, i) => {
+            const row = document.createElement('div'); row.className = 'piece';
+            row.append(textNode('span', 'Доля ' + (i + 1)), download('enc', new Blob([value + '\n'], {type: 'text/plain'}), prefix + '-share-' + (i + 1) + '.txt', 'Скачать долю ' + (i + 1)));
+            list.append(row);
+        });
+        box.append(title, textNode('p', 'Сохраните контейнер и каждый файл доли. Передайте доли хранителям раздельно до закрытия страницы.'), fileLink, list, startAgain('enc'));
+        box.hidden = false;
+        status('enc', 'Шифрование и разделение ключа завершены за ' + timing + '.');
+    } catch (e) {
+        clearOutput('enc'); $('enc-fields').disabled = false; status('enc', e.message, true);
+    }
+};
+$('decrypt').onclick = async () => {
+    const f = $('container').files[0]; if (!f) return;
+    $('dec-fields').disabled = true;
+    status('dec', 'Идёт проверка…');
+    try {
+        if (f.size > MAX_CONTAINER) throw new Error('Контейнер превышает допустимый размер.');
+        const start = performance.now();
+        const restored = await decryptFile(new Uint8Array(await f.arrayBuffer()), tokens());
+        const timing = elapsed(start);
+        const box = $('dec-output');
+        const link = download('dec', new Blob([restored.bytes]), restored.name, 'Скачать файл');
+        link.className = 'download';
+        const info = textNode('p', restored.name + ' · ' + bytesLabel(restored.bytes.length));
+        info.className = 'source-name';
+        box.append(textNode('h2', 'Файл восстановлен'), info, link, document.createElement('br'), startAgain('dec'));
+        box.hidden = false; $('tokens').value = ''; updateCount();
+        status('dec', 'Целостность подтверждена. Восстановление заняло ' + timing + '.');
+    } catch (e) {
+        clearOutput('dec'); $('dec-fields').disabled = false; status('dec', e.message, true);
+    }
+};
+if (!supported) for (const mode of modes) status(mode, 'Web Crypto недоступен. Откройте распакованный index.html в актуальном настольном браузере.', true);
+</script></body></html>
