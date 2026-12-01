@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {readFile, writeFile, mkdir} from 'node:fs/promises';
+import {resolve, join} from 'node:path';
+import {createHash} from 'node:crypto';
+import {encryptFile, decryptFile} from '../src/vault.mjs';
+
+if (!process.argv[2]) throw new Error('Укажите новую папку: node tools/demo.mjs demo-result');
+const folder = resolve(process.argv[2]);
+await mkdir(folder); // Refuse to overwrite a previous demonstration.
+const name = 'пример.txt';
+const bytes = new Uint8Array(await readFile(new URL('../examples/' + name, import.meta.url)));
+const enc = await encryptFile(bytes, name);
+const path = filename => join(folder, filename);
+await writeFile(path('example.sfs'), enc.container);
+for (let i = 0; i < enc.shares.length; i++) await writeFile(path('share-' + (i+1) + '.txt'), enc.shares[i] + '\n');
+const container = new Uint8Array(await readFile(path('example.sfs')));
+const pieces = await Promise.all([1, 3, 5].map(i => readFile(path('share-' + i + '.txt'), 'utf8')));
+await assert.rejects(decryptFile(container, pieces.slice(0,2)), /не менее 3/);
+console.log('Две доли: восстановление отклонено.');
+const restored = await decryptFile(container, pieces);
+await writeFile(path(restored.name), restored.bytes);
+assert.deepEqual(bytes, restored.bytes);
+const digest = value => createHash('sha256').update(value).digest('hex');
+console.log('Доли 1, 3 и 5: файл восстановлен.');
+console.log('SHA-256 исходного файла:       ' + digest(bytes));
+console.log('SHA-256 восстановленного файла: ' + digest(await readFile(path(restored.name))));
+const damaged = container.slice(); damaged[damaged.length - 1] ^= 1;
+await writeFile(path('damaged.sfs'), damaged);
+await assert.rejects(decryptFile(damaged,pieces), /целостности/);
+console.log('Изменённый контейнер: проверка целостности отклонила файл.');
