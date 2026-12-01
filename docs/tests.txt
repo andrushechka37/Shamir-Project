@@ -1,0 +1,23 @@
+✔ standalone UI: disk file to downloads, two-share error, mixed file/text input, recovery and reset (45.811125ms)
+✔ all ten 3-of-5 subsets recover bytes and name, regardless of order (14.199446ms)
+✔ all ten pairs are insufficient; zero and one are insufficient (1.308064ms)
+✔ four and five correct shares both work (1.503802ms)
+✔ every supported policy and an empty file (36.634397ms)
+✔ duplicate share coordinate (0.795768ms)
+✔ mixing unrelated sets (0.964742ms)
+✔ a valid-looking but changed share fails authentication (0.679799ms)
+✔ bad syntax, zero x, excessive number of shares (0.474043ms)
+✔ authenticates k, n, nonce, ciphertext and tag (3.755798ms)
+✔ container magic, ID, truncation and appended bytes (2.223858ms)
+✔ new encryption of same file is different (1.048315ms)
+✔ policy, filenames and payload size are bounded (1.335306ms)
+✔ the 64 MiB boundary round-trips exactly (759.100229ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1068.938379
+10 / 10 независимых восстановлений. SHA-256: a2146f698009ae219da4e6d78002ee456dc70542d80d304967c7dcea8cb9e3be
