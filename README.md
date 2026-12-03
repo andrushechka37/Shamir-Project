@@ -38,18 +38,3 @@ SHA-256 исходного файла
 ```text
 a2146f698009ae219da4e6d78002ee456dc70542d80d304967c7dcea8cb9e3be
 ```
-
-## Разработка
-
-Для сборки и тестов используется Node.js 24. После изменения файлов в `src/` пересоберите `index.html` и запустите тесты.
-
-```sh
-node tools/build.mjs
-node --test tests/vault.test.mjs tests/ui.test.mjs
-```
-
-Для проверки шифрования и восстановления с записью файлов на диск выполните `node tools/demo.mjs demo-result`. Сценарий создаст каталог `demo-result`.
-
-Для измерения времени работы выполните `node tools/benchmark.mjs measurements.json`. Укажите имя нового файла для результатов.
-
-[Отчёт о проекте](docs/Отчёт_Шамир.pdf) · [Результаты измерений](docs/measurements.json) · [Библиотека Shamir Secret Sharing и лицензия](vendor/PROVENANCE.md)
